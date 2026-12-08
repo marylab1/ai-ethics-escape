@@ -371,7 +371,7 @@ function drawSmoothAvatar(host,actor,moving,dt){
  let canvas=host.querySelector('canvas');
  if(!canvas){canvas=document.createElement('canvas');canvas.width=362;canvas.height=362;canvas.style.cssText='display:block;width:100%;height:100%;pointer-events:none';canvas.setAttribute('aria-hidden','true');host.appendChild(canvas);host.style.backgroundImage='none';}
  const c=canvas.getContext('2d'),w=362,h=362;
- c.clearRect(0,0,w,h);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
  const dir=actor.dir||0,side=dir===1||dir===2;
  const step=(actor.gait||0)*Math.PI*2/68;
  const target=moving?1:0;
@@ -388,19 +388,23 @@ function drawSmoothAvatar(host,actor,moving,dt){
  };
  const angle=stride*(side?.36:.13);
  if(!side){
-  // Front and back steps stay beneath the hips. Alternating knee flexion
-  // lifts one foot while the other remains down; no sideways leg rotation.
-  const footLift=dir===0?28:18;
-  const liftLeft=Math.max(0,stride)*footLift,liftRight=Math.max(0,-stride)*footLift;
-  const leg=(x,width,lift)=>{
-   const hip=233,bottom=362,scale=(bottom-hip-lift)/(bottom-hip);
-   c.save();c.translate(0,hip-bob);c.scale(1,scale);c.translate(0,-hip);
-   c.beginPath();c.rect(x,hip,width,bottom-hip);c.clip();
-   c.drawImage(image,0,dir*sh,sw,sh,0,0,w,h);c.restore();
-  };
-  leg(100,108,liftLeft);leg(208,104,liftRight);
-  // Full-width upper art overlaps both hips, including the original sleeves.
-  part(0,0,w,244,207,233,0);
+  // Use the actual drawn stepping poses: both walking columns show the same
+  // lead foot, so mirror the lower pose on the opposite half of the gait.
+  // Whole trousers and shoes stay together; no leg-length deformation.
+  const cycle=((actor.gait||0)%68)/68;
+  const index=Math.floor(cycle*6);
+  const pose=blend>.1?[0,1,2,0,1,2][index]:0;
+  const opposite=index>=3&&pose!==0;
+  const offsets=dir===0?[0,28,52]:[0,29,51];
+  const center=208;
+  c.save();c.translate(center,233-bob);
+  if(opposite)c.scale(-1,1);
+  c.translate(-center,-233);
+  c.beginPath();c.rect(0,240,w,h-240);c.clip();
+  c.drawImage(image,pose*sw,dir*sh,sw,sh,offsets[pose],0,w,h);
+  c.restore();
+  // The unchanged upper body overlaps the hip seam and keeps the head steady.
+  part(0,0,w,255,207,233,0);
  }else if(side){
   part(155,225,88,137,205,230,-angle,0,.92);
   part(155,225,88,137,205,230,angle);
